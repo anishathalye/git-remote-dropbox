@@ -20,7 +20,8 @@ classifiers = [
 keywords = ["git", "dropbox"]
 dynamic = ["version"]
 dependencies = [
-  "dropbox>=12,<13"
+  "dropbox>=12,<13",
+  "requests"
 ]
 
 [project.scripts]
@@ -29,6 +30,7 @@ git-dropbox = "git_remote_dropbox.cli.manage:main"
 # Users might have a `git dropbox` alias set up for `git-dropbox-manage`,
 # according to the old instructions. Don't break their config.
 git-dropbox-manage = "git_remote_dropbox.cli.manage:main"
+git-lfs-dropbox-agent = "git_remote_dropbox.cli.lfs:main"
 
 [project.urls]
 homepage = "https://github.com/anishathalye/git-remote-dropbox"

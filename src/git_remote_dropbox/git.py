@@ -178,3 +178,12 @@ def get_remote_url(name: str) -> str:
     Return the URL of the given remote.
     """
     return command_output("remote", "get-url", name)
+
+
+def set_config(key: str, value: str) -> bool:
+    """
+    Set a git config value in the local repository configuration.
+
+    Return whether the operation succeeded.
+    """
+    return command_ok("config", key, value)

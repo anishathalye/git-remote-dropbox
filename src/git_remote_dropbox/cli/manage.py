@@ -1,7 +1,9 @@
 import argparse
+import shutil
 import subprocess
 import sys
 from typing import Optional
+from urllib.parse import urlparse
 
 import dropbox  # type: ignore
 
@@ -12,7 +14,7 @@ from git_remote_dropbox.cli.common import (
     get_config,
     get_helper,
 )
-from git_remote_dropbox.util import LongLivedToken, RefreshToken
+from git_remote_dropbox.util import LongLivedToken, RefreshToken, stderr
 
 
 def main() -> None:
@@ -43,6 +45,13 @@ def main() -> None:
         "show-logins", help="show logged-in accounts and their usernames/tags"
     )
 
+    parser_lfs_enable = subparsers.add_parser(
+        "lfs-enable", help="configure Git LFS to store objects on Dropbox for the given remote"
+    )
+    parser_lfs_enable.add_argument(
+        "remote", type=str, help="name of the remote (default: origin)", nargs="?", default="origin"
+    )
+
     args = parser.parse_args()
 
     if args.command == "set-head":
@@ -55,6 +64,8 @@ def main() -> None:
         logout(args.username)
     elif args.command == "show-logins":
         show_logins()
+    elif args.command == "lfs-enable":
+        lfs_enable(args.remote)
 
 
 def set_head(remote: str, branch: str) -> None:
@@ -98,6 +109,61 @@ def set_head(remote: str, branch: str) -> None:
         # it happens
         error(f"remote ref '{remote_ref}' was concurrently deleted: remote HEAD needs to be fixed (try again)")
     print(f"Updated remote HEAD to '{remote_ref}'.")
+
+
+def lfs_enable(remote: str) -> None:
+    """
+    Configure Git LFS to use git-remote-dropbox as a standalone custom
+    transfer agent for the given remote, so that LFS objects are stored on
+    Dropbox alongside the rest of the repository.
+
+    This configuration lives in the local repository's git config. Git LFS
+    does not allow this kind of setting to come from a repository-tracked
+    .lfsconfig file, for security reasons (it would let a repository run an
+    arbitrary program on clone/pull). This means every clone needs to run
+    this command once.
+    """
+    try:
+        url = git.get_remote_url(remote)
+    except subprocess.CalledProcessError:
+        error(f"no such remote '{remote}'")
+    # validate the URL and check that we can authenticate, before touching
+    # any git config
+    get_helper(url)
+
+    if shutil.which("git-lfs") is None:
+        stderr("warning: 'git-lfs' does not appear to be installed or is not on PATH\n")
+    if shutil.which("git-lfs-dropbox-agent") is None:
+        stderr("warning: 'git-lfs-dropbox-agent' does not appear to be on PATH; LFS transfers will fail\n")
+
+    # avoid writing an access token embedded in the remote URL into a git
+    # config key, where it could more easily leak (e.g. if the local config
+    # is ever accidentally shared); scope globally instead in that case
+    scope = None if urlparse(url).password else url
+
+    ok = git.set_config("lfs.customtransfer.dropbox.path", "git-lfs-dropbox-agent")
+    if scope:
+        ok = ok and git.set_config(f"lfs.{scope}.standalonetransferagent", "dropbox")
+        ok = ok and git.set_config(f"lfs.{scope}.locksverify", "false")
+    else:
+        ok = ok and git.set_config("lfs.standalonetransferagent", "dropbox")
+        ok = ok and git.set_config("lfs.locksverify", "false")
+    if not ok:
+        error("failed to update git config")
+
+    print(f"Configured Git LFS to use git-remote-dropbox for '{remote}'.")
+    if scope is None:
+        print(
+            "Note: this remote's URL embeds an access token, so the "
+            "'standalonetransferagent' setting was applied globally rather than "
+            "scoped to this remote's URL, to avoid storing the token in a git "
+            "config key."
+        )
+    print(
+        f"Note: this only affects this local clone. Run 'git dropbox lfs-enable {remote}' "
+        "again after cloning this repository elsewhere, or ask collaborators to do the same "
+        "(see the README for details)."
+    )
 
 
 def login(username: Optional[str], *, app_folder: bool) -> None:

@@ -86,7 +86,61 @@ The tool supports the following commands:
 - `git dropbox logout [username]`: log out
 - `git dropbox show-logins`: list logged-in accounts
 - `git dropbox set-head <remote> <branch>`: set default branch on the remote
+- `git dropbox lfs-enable [remote]`: configure Git LFS to store objects on
+  Dropbox for the given remote (default: `origin`); see [Git LFS](#git-lfs)
 - `git dropbox version`: show version
+
+## Git LFS
+
+git-remote-dropbox can store [Git LFS](https://git-lfs.com/) objects on
+Dropbox too, alongside the rest of the repository. This is implemented as a
+Git LFS ["standalone custom transfer
+agent"](https://github.com/git-lfs/git-lfs/blob/main/docs/custom-transfers.md),
+since Dropbox isn't a Git LFS server.
+
+To use it:
+
+1. Install [`git-lfs`](https://git-lfs.com/) itself, and run `git lfs install`
+   once, if you haven't already.
+2. If you're cloning a repository that already has LFS-tracked files, Git LFS
+   will try (and fail) to download them during checkout, since it doesn't yet
+   know to use git-remote-dropbox for that. Avoid this by skipping the
+   automatic download on the initial clone:
+
+   ```bash
+   GIT_LFS_SKIP_SMUDGE=1 git clone "dropbox:///path/to/repo"
+   ```
+
+   (If you're adding LFS to a repository you already have cloned, or the
+   repository has no LFS files yet, you can skip this step.)
+3. In each local clone that should push/pull LFS objects to Dropbox, run:
+
+   ```bash
+   git dropbox lfs-enable [remote]
+   ```
+
+   (`remote` defaults to `origin`.) This configures Git LFS, for this remote,
+   to transfer objects using git-remote-dropbox instead of trying (and
+   failing) to talk to an LFS server.
+4. If you skipped the automatic download in step 2, fetch the actual file
+   contents now with `git lfs pull`.
+5. Use `git lfs track`, `git add`, `git commit`, `git push`, and `git pull` as
+   usual.
+
+**You need to run `git dropbox lfs-enable` again after every fresh clone.**
+Git LFS deliberately does not allow this kind of setting (which program to run
+for transfers) to come from a repository-tracked `.lfsconfig` file, since that
+would let a malicious repository run an arbitrary program on anyone who clones
+it. The setting has to come from local, untracked configuration, so there's no
+way around a one-time setup step per clone. `git dropbox lfs-enable` just runs
+a couple of `git config` commands for you; see its output for exactly what it
+sets.
+
+LFS objects are stored under `lfs/objects/` in the repository, sharded the
+same way Git LFS shards its own local object cache. Because there's no LFS
+server, [file locking](https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-lock.adoc)
+isn't supported (`git dropbox lfs-enable` disables lock verification on push
+so you don't see warnings about it).
 
 ## Notes
 
