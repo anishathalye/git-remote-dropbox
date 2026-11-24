@@ -113,6 +113,13 @@ class Binder:
         return method(self._obj, *args)
 
 
+class DropboxUrlError(Exception):
+    """
+    Raised when a dropbox:// URL cannot be resolved to a connected Token and
+    repository path (e.g. malformed URL, or not logged in).
+    """
+
+
 class Token(ABC):
     @abstractmethod
     def connect(self) -> dropbox.Dropbox:

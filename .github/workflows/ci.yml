@@ -19,7 +19,12 @@ jobs:
       - run: |
           python -m pip install --upgrade pip
       - run: pip install .
+      - run: python tests/test_lfs_agent.py
       - run: ./tests/test.sh
+        env:
+          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+      - run: command -v git-lfs || (sudo apt-get update && sudo apt-get install -y git-lfs)
+      - run: ./tests/test-lfs.sh
         env:
           DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
   typecheck:

@@ -36,6 +36,16 @@ Finally, run the tests:
 tests/test.sh
 ```
 
+Git LFS support has its own integration test, `tests/test-lfs.sh`, run the same
+way (it also needs `git-lfs` installed and on `PATH`). There's also
+`tests/test_lfs_agent.py`, a set of fast, offline unit tests for the Git LFS
+transfer agent's protocol handling and Dropbox upload/download logic, run
+against a fake Dropbox connection instead of the real API:
+
+```bash
+python tests/test_lfs_agent.py
+```
+
 ## Type checking
 
 You can run the [mypy static type checker][mypy] with:
