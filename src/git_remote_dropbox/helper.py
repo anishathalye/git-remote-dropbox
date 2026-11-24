@@ -203,10 +203,13 @@ class Helper:
         if src.startswith("+"):
             src = src[1:]
             force = True
+        # resolve the source ref exactly once: the local ref may move while
+        # objects are uploading, and we must only publish what we uploaded
+        sha = git.ref_value(src)
         present = [self._refs[name][1] for name in self._refs]
         present.extend(self._pushed.values())
         # before updating the ref, write all objects that are referenced
-        objects = git.list_objects(src, present)
+        objects = git.list_objects(sha, present)
         try:
             # upload objects in parallel
             pool = multiprocessing.pool.ThreadPool(processes=self._processes)
@@ -224,7 +227,6 @@ class Helper:
             if self.verbosity >= Level.DEBUG:
                 raise  # re-raise exception so it prints out a stack trace
             self._fatal("exception while writing objects (run with -v for details)\n")
-        sha = git.ref_value(src)
         error = self._write_ref(sha, dst, force=force)
         if error is None:
             _write(f"ok {dst}")
