@@ -203,6 +203,13 @@ class Helper:
         if src.startswith("+"):
             src = src[1:]
             force = True
+        info = self._refs.get(dst)
+        if info and not force and not git.object_exists(info[1]):
+            # check this before uploading anything: when the remote ref points
+            # to a commit that we don't have, we can't tell which objects the
+            # remote is missing, so we would upload the entire history
+            _write(f"error {dst} fetch first")
+            return
         # resolve the source ref exactly once: the local ref may move while
         # objects are uploading, and we must only publish what we uploaded
         sha = git.ref_value(src)
@@ -445,8 +452,6 @@ class Helper:
             info = self._refs.get(dst, None)
             if info:
                 rev, sha = info
-                if not git.object_exists(sha):
-                    return "fetch first"
                 is_fast_forward = git.is_ancestor(sha, new_sha)
                 if not is_fast_forward and not force:
                     return "non-fast forward"

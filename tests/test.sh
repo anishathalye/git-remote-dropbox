@@ -98,3 +98,21 @@ if [[ "$(git rev-parse HEAD)" != "$commit3" ]]; then
     fail "bad commit"
 fi
 ok
+
+section 'push rejected before uploading if not up to date'
+echo "foo" > quux.txt
+git add quux.txt
+git commit -m 'Fourth commit' >/dev/null
+test_expect_success git push
+cd ../repo1
+echo "bar" > quux.txt
+git add quux.txt
+git commit -m 'Conflicting commit' >/dev/null
+output=$(git push origin develop 2>&1)
+if [[ "$output" != *"fetch first"* ]]; then
+    fail "push not rejected"
+fi
+if [[ "$output" == *"Writing objects"* ]]; then
+    fail "objects uploaded by a rejected push"
+fi
+ok
